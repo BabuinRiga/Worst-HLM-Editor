@@ -307,7 +307,7 @@ func _create_transition_obj(row: Array[String]) -> void:
 
 func _create_elevator_obj(row: Array[String]) -> void:
 	var target_floor = int(row[3])
-	var transition_offset = Vector2(int(row[4]), int(row[5])).rotated(deg_to_rad(-int(row[2])))
+	var transition_offset = Vector2i(int(round(float(row[4]))), int(round(float(row[5]))))
 	var spr = ElevatorSprite.new(target_floor, transition_offset)
 	spr.level = index
 	spr.global_position = Vector2(float(row[0]), float(row[1]))
@@ -487,8 +487,8 @@ func save_floor(base_path: String, level_info: LevelInfo) -> void:
 				if obj is TransitionSprite:
 					obj_file.store_line("2297")
 					var center_pos: Vector2 = obj.trigger_rect.position + (obj.trigger_rect.size / 2.0)
-					obj_file.store_line(fmt.call(int(center_pos.x)))
-					obj_file.store_line(fmt.call(int(center_pos.y)))
+					obj_file.store_line(fmt.call(roundi(center_pos.x)))
+					obj_file.store_line(fmt.call(roundi(center_pos.y)))
 					obj_file.store_line(fmt.call(obj.trigger_rect.size.x / 16.0))
 					obj_file.store_line(fmt.call(obj.trigger_rect.size.y / 16.0))
 					
@@ -501,18 +501,17 @@ func save_floor(base_path: String, level_info: LevelInfo) -> void:
 					obj_file.store_line(str(hor))
 					obj_file.store_line(str(ver))
 					obj_file.store_line(str(obj.target_floor))
-					obj_file.store_line(fmt.call(int(obj.transition_offset.x)))
-					obj_file.store_line(fmt.call(int(obj.transition_offset.y)))
+					obj_file.store_line(fmt.call(roundi(obj.transition_offset.x)))
+					obj_file.store_line(fmt.call(roundi(obj.transition_offset.y)))
 				
 				elif obj is ElevatorSprite:
 					obj_file.store_line("2410")
 					obj_file.store_line(fmt.call(obj.global_position.x))
 					obj_file.store_line(fmt.call(obj.global_position.y))
-					obj_file.store_line(fmt.call(-int(obj.global_rotation_degrees)))
+					obj_file.store_line(fmt.call(-roundi(obj.global_rotation_degrees)))
 					obj_file.store_line(str(obj.target_floor))
-					var orig_offset := Vector2(obj.transition_offset).rotated(deg_to_rad(obj.global_rotation_degrees))
-					obj_file.store_line(fmt.call(int(orig_offset.x)))
-					obj_file.store_line(fmt.call(int(orig_offset.y)))
+					obj_file.store_line(fmt.call(roundi(obj.transition_offset.x)))
+					obj_file.store_line(fmt.call(roundi(obj.transition_offset.y)))
 				
 				elif obj is BarrierSprite:
 					obj_file.store_line("2411")
@@ -609,8 +608,8 @@ func save_floor(base_path: String, level_info: LevelInfo) -> void:
 			if obj is TransitionSprite:
 				play_file.store_line("124")
 				var center_pos: Vector2 = obj.trigger_rect.position + (obj.trigger_rect.size / 2.0)
-				play_file.store_line(fmt.call(int(center_pos.x)))
-				play_file.store_line(fmt.call(int(center_pos.y)))
+				play_file.store_line(fmt.call(roundi(center_pos.x)))
+				play_file.store_line(fmt.call(roundi(center_pos.y)))
 				play_file.store_line(fmt.call(obj.trigger_rect.size.x / 16.0))
 				play_file.store_line(fmt.call(obj.trigger_rect.size.y / 16.0))
 				var hor := 0; var ver := 0
@@ -622,18 +621,17 @@ func save_floor(base_path: String, level_info: LevelInfo) -> void:
 				play_file.store_line(str(hor))
 				play_file.store_line(str(ver))
 				play_file.store_line(str(obj.target_floor))
-				play_file.store_line(fmt.call(int(obj.transition_offset.x)))
-				play_file.store_line(fmt.call(int(obj.transition_offset.y)))
+				play_file.store_line(fmt.call(roundi(obj.transition_offset.x)))
+				play_file.store_line(fmt.call(roundi(obj.transition_offset.y)))
 			
 			elif obj is ElevatorSprite:
 				play_file.store_line("810")
 				play_file.store_line(fmt.call(obj.global_position.x))
 				play_file.store_line(fmt.call(obj.global_position.y))
-				play_file.store_line(fmt.call(-int(obj.global_rotation_degrees)))
+				play_file.store_line(fmt.call(-roundi(obj.global_rotation_degrees)))
 				play_file.store_line(str(obj.target_floor))
-				var orig_offset := Vector2(obj.transition_offset).rotated(deg_to_rad(obj.global_rotation_degrees))
-				play_file.store_line(fmt.call(int(orig_offset.x)))
-				play_file.store_line(fmt.call(int(orig_offset.y)))
+				play_file.store_line(fmt.call(roundi(obj.transition_offset.x)))
+				play_file.store_line(fmt.call(roundi(obj.transition_offset.y)))
 			
 			elif obj is BarrierSprite:
 				play_file.store_line("2411")
@@ -724,35 +722,35 @@ func _draw_transition_targets() -> void:
 	if not parent_node: return
 	
 	var player_def = Defs.get_sprite_def(TransitionSprite.PLAYER_SPRITE_ID)
-	if not player_def or player_def.frames.is_empty(): return
-	var p_tex = player_def.frames[0]
-	var p_size = p_tex.get_size()
-	var p_offset = p_size / 2.0
+	var p_tex = player_def.frames[0] if (player_def and not player_def.frames.is_empty()) else null
+	var p_offset = p_tex.get_size() / 2.0 if p_tex else Vector2.ZERO
 	
 	for sibling: Floor in editor_level._floor_cache:
 		if sibling == self:
 			continue
 		
 		for marker: TransitionSprite in sibling._get_transition_markers():
-			if marker.transition_offset == Vector2i.ZERO: continue
-			if marker.target_floor == self.index:
-				var center := Vector2(marker.trigger_rect.size) / 2.0
-				var spawn_pos = marker.position + center + Vector2(marker.transition_offset)
-				var exact_angle = (-Vector2(marker.transition_offset)).angle()
-				var look_angle = snapped(exact_angle, PI / 2.0)
-				
+			if marker.target_floor != self.index: continue
+			var source_rect := Rect2(marker.position, marker.trigger_rect.size)
+			TransitionSprite.draw_zone_silhouette(self, source_rect, marker.direction)
+			if p_tex and marker.transition_offset != Vector2i.ZERO:
+				var offset_vec := Vector2(marker.transition_offset)
+				var spawn_pos := source_rect.position + source_rect.size / 2.0 + offset_vec
+				var exact_angle := (-offset_vec).angle()
+				var look_angle := snappedf(exact_angle, PI / 2.0)
 				draw_set_transform(spawn_pos, look_angle, Vector2.ONE)
-				draw_texture(p_tex, -p_offset, Color(1, 1, 1, 0.7))
+				draw_texture(p_tex, -p_offset, TransitionSprite.PLAYER_SILHOUETTE_COLOR)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		
 		for marker: ElevatorSprite in sibling._get_elevator_markers():
-			if marker.transition_offset == Vector2i.ZERO: continue
-			if marker.target_floor == self.index:
-				var local_offset = Vector2(marker.transition_offset).rotated(marker.rotation)
-				var spawn_pos = marker.position + local_offset
-				var exact_angle = (-local_offset).angle()
-				var look_angle = snapped(exact_angle, PI / 2.0)
-				
+			if marker.target_floor != self.index: continue
+			ElevatorSprite.draw_silhouette(self, marker.position, marker.rotation)
+			if p_tex and marker.transition_offset != Vector2i.ZERO:
+				var offset_vec := Vector2(marker.transition_offset)
+				var cabin_offset := ElevatorSprite.get_cabin_center().rotated(marker.rotation)
+				var spawn_pos := marker.position + offset_vec + cabin_offset
+				var exact_angle := (-offset_vec).angle()
+				var look_angle := snappedf(exact_angle, PI / 2.0)
 				draw_set_transform(spawn_pos, look_angle, Vector2.ONE)
-				draw_texture(p_tex, -p_offset, Color(1.0, 1.0, 1.0, 0.7))
+				draw_texture(p_tex, -p_offset, ElevatorSprite.PLAYER_SILHOUETTE_COLOR)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

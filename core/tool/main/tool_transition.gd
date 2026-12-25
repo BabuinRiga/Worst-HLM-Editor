@@ -210,27 +210,24 @@ func _draw_offset_player_hint(canvas: CanvasItem, node_rot: float) -> void:
 	if not player_def or player_def.frames.is_empty():
 		return
 	var p_tex = player_def.frames[0]
-	var p_size = p_tex.get_size()
-	var p_offset = p_size / 2.0
+	var p_offset = p_tex.get_size() / 2.0
 	
 	if current_subtool == SubTool.TRANSITION:
 		var center = _pending_rect.position + _pending_rect.size / 2.0
 		var offset_vec = _drag_current - center
 		var exact_angle = (-offset_vec).angle() if offset_vec != Vector2.ZERO else 0.0
-		var look_angle = snapped(exact_angle, PI / 2.0)
-		
+		var look_angle = snappedf(exact_angle, PI / 2.0)
 		canvas.draw_set_transform(_drag_current, look_angle, Vector2.ONE)
-		canvas.draw_texture(p_tex, -p_offset, Color(0.0, 0.8, 1.0, 0.7))
+		canvas.draw_texture(p_tex, -p_offset, TransitionSprite.PLAYER_SILHOUETTE_COLOR)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		
 	elif current_subtool == SubTool.ELEVATOR:
 		var world_delta = _drag_current - _elevator_pos
-		var local_offset = world_delta.rotated(-node_rot)
-		var exact_angle = (-local_offset).angle() if local_offset != Vector2.ZERO else 0.0
-		var look_angle = snapped(exact_angle, PI / 2.0)
-		
-		canvas.draw_set_transform(_drag_current, node_rot + look_angle, Vector2.ONE)
-		canvas.draw_texture(p_tex, -p_offset, Color(0.0, 0.8, 1.0, 0.7))
+		var cabin_offset := ElevatorSprite.get_cabin_center().rotated(node_rot)
+		var exact_angle = (-world_delta).angle() if world_delta != Vector2.ZERO else 0.0
+		var look_angle = snappedf(exact_angle, PI / 2.0)
+		canvas.draw_set_transform(_drag_current + cabin_offset, look_angle, Vector2.ONE)
+		canvas.draw_texture(p_tex, -p_offset, ElevatorSprite.PLAYER_SILHOUETTE_COLOR)
 		canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_offset_arrow_hint(canvas: CanvasItem, node_rot: float) -> void:
@@ -247,8 +244,7 @@ func _draw_offset_arrow_hint(canvas: CanvasItem, node_rot: float) -> void:
 			canvas.draw_line(center, center + dir_vec * 16.0, Color.WHITE, 2.0)
 		
 	elif current_subtool == SubTool.ELEVATOR:
-		var local_shift := (_elevator_preview.texture.get_size() / 2.0) - (ElevatorSprite.HM_OFFSET * -1.0)
-		var arrow_pos := _elevator_pos + local_shift.rotated(node_rot)
+		var arrow_pos := _elevator_pos + ElevatorSprite.get_cabin_center().rotated(node_rot)
 		var look_angle := node_rot - (PI / 2.0)
 		
 		if def and not def.frames.is_empty():
@@ -257,7 +253,7 @@ func _draw_offset_arrow_hint(canvas: CanvasItem, node_rot: float) -> void:
 			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			var dir_vec := Vector2.RIGHT.rotated(look_angle)
-			canvas.draw_line(arrow_pos, arrow_pos + dir_vec * (ElevatorSprite.HM_OFFSET.x * -1.0), Color.WHITE, 2.0)
+			canvas.draw_line(arrow_pos, arrow_pos + dir_vec * 16.0, Color.WHITE, 2.0)
 
 func _draw_direction_arrow(canvas: CanvasItem) -> void:
 	var def := Defs.get_sprite_def(TransitionSprite.ARROW_SPRITE_ID)
@@ -295,7 +291,7 @@ func _confirm_transition() -> void:
 		final_offset = Vector2i.ZERO
 	else:
 		var center = rect.position + rect.size / 2.0
-		final_offset = Vector2i(_drag_current - center)
+		final_offset = Vector2i((_drag_current - center).round())
 	
 	var spr = TransitionSprite.new(rect, direction, target_floor_cache, final_offset)
 	
@@ -309,14 +305,13 @@ func _confirm_elevator() -> void:
 	
 	var node_rot = deg_to_rad(-_elevator_rot)
 	
-	var final_offset_vec: Vector2
+	var final_offset: Vector2i
 	if Input.is_key_pressed(KEY_CTRL):
-		final_offset_vec = Vector2.ZERO
+		final_offset = Vector2i.ZERO
 	else:
-		var world_delta = _drag_current - _elevator_pos
-		final_offset_vec = world_delta.rotated(-node_rot)
+		final_offset = Vector2i((_drag_current - _elevator_pos).round())
 	
-	var spr = ElevatorSprite.new(target_floor_cache, Vector2i(final_offset_vec))
+	var spr = ElevatorSprite.new(target_floor_cache, final_offset)
 	
 	spr.position = floor_node.to_local(_elevator_pos)
 	spr.rotation = node_rot

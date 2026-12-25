@@ -67,7 +67,7 @@ func load_level(wad_paths: Array[String]) -> void:
 func get_sprite(name: String) -> Array[ImageTexture]:
 	return _sprites.get(name, [] as Array[ImageTexture])
 
-func get_sound(name: String) -> AudioStreamWAV:
+func get_sound(name: String) -> AudioStream:
 	return _sounds.get(name, null)
 
 # -------------------------------------------------
